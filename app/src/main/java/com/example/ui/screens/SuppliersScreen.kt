@@ -234,13 +234,14 @@ fun SuppliersScreen(
         SupplierEditorDialog(
             existing = sup,
             onDismiss = { editingSupplier = null },
-            onSave = { name, phone, managerPhone, salesPhone, email, address, notes ->
+            onSave = { name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes ->
                 viewModel.saveSupplier(
                     id = sup.id,
                     name = name,
                     phone = phone,
                     managerPhone = managerPhone,
                     salesPhone = salesPhone,
+                    warehousePhone = warehousePhone,
                     email = email,
                     address = address,
                     notes = notes
