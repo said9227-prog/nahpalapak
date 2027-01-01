@@ -87,7 +87,8 @@ fun SuppliersScreen(
             it.supplier.normalizedName.contains(norm) ||
                 it.supplier.phone.contains(q) ||
                 it.supplier.managerPhone.contains(q) ||
-                it.supplier.salesPhone.contains(q)
+                it.supplier.salesPhone.contains(q) ||
+                it.supplier.warehousePhone.contains(q)
         }
     }
 
@@ -212,12 +213,13 @@ fun SuppliersScreen(
     if (showAddDialog) {
         SupplierEditorDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { name, phone, managerPhone, salesPhone, email, address, notes ->
+            onSave = { name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes ->
                 viewModel.saveSupplier(
                     name = name,
                     phone = phone,
                     managerPhone = managerPhone,
                     salesPhone = salesPhone,
+                    warehousePhone = warehousePhone,
                     email = email,
                     address = address,
                     notes = notes
@@ -423,7 +425,7 @@ private fun SupplierCard(
                 }
             }
 
-            if (sup.phone.isNotBlank() || sup.managerPhone.isNotBlank() || sup.salesPhone.isNotBlank() || sup.email.isNotBlank() || sup.address.isNotBlank()) {
+            if (sup.phone.isNotBlank() || sup.managerPhone.isNotBlank() || sup.salesPhone.isNotBlank() || sup.warehousePhone.isNotBlank() || sup.email.isNotBlank() || sup.address.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (sup.phone.isNotBlank()) {
@@ -434,6 +436,9 @@ private fun SupplierCard(
                     }
                     if (sup.salesPhone.isNotBlank()) {
                         InfoLine(Icons.Outlined.Phone, "المبيعات: ${FormatUtils.ltr(sup.salesPhone)}")
+                    }
+                    if (sup.warehousePhone.isNotBlank()) {
+                        InfoLine(Icons.Outlined.Phone, "أمين المخازن: ${FormatUtils.ltr(sup.warehousePhone)}")
                     }
                     if (sup.email.isNotBlank()) {
                         InfoLine(Icons.Outlined.Email, FormatUtils.ltr(sup.email))

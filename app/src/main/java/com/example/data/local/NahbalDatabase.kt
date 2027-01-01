@@ -25,7 +25,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ShareListItemEntity::class,
         ShareTemplateEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class NahbalDatabase : RoomDatabase() {
@@ -142,6 +142,12 @@ abstract class NahbalDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE suppliers ADD COLUMN warehouse_phone TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: NahbalDatabase? = null
 
@@ -152,7 +158,7 @@ abstract class NahbalDatabase : RoomDatabase() {
                     NahbalDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
                     .also { INSTANCE = it }

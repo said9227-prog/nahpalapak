@@ -1099,6 +1099,7 @@ class NahbalViewModel(
         phone: String = "",
         managerPhone: String = "",
         salesPhone: String = "",
+        warehousePhone: String = "",
         email: String = "",
         address: String = "",
         notes: String = "",
@@ -1106,7 +1107,7 @@ class NahbalViewModel(
         onSuccess: ((Long) -> Unit)? = null
     ) {
         viewModelScope.launch {
-            when (val res = repository.saveSupplier(id, name, phone, managerPhone, salesPhone, email, address, notes)) {
+            when (val res = repository.saveSupplier(id, name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes)) {
                 is RepoResult.Success -> {
                     if (selectInForm) {
                         _formDraft.update { it.copy(supplierId = res.data) }

@@ -201,6 +201,7 @@ class NahbalRepository(
         phone: String = "",
         managerPhone: String = "",
         salesPhone: String = "",
+        warehousePhone: String = "",
         email: String = "",
         address: String = "",
         notes: String = ""
@@ -212,6 +213,7 @@ class NahbalRepository(
         val cleanMain = com.example.contacts.ContactsHelper.cleanPhoneNumber(phone)
         val cleanManager = com.example.contacts.ContactsHelper.cleanPhoneNumber(managerPhone)
         val cleanSales = com.example.contacts.ContactsHelper.cleanPhoneNumber(salesPhone)
+        val cleanWarehouse = com.example.contacts.ContactsHelper.cleanPhoneNumber(warehousePhone)
         try {
             val now = System.currentTimeMillis()
             val savedId = if (id == 0L) {
@@ -222,6 +224,7 @@ class NahbalRepository(
                         phone = cleanMain,
                         managerPhone = cleanManager,
                         salesPhone = cleanSales,
+                        warehousePhone = cleanWarehouse,
                         email = email.trim(),
                         address = address.trim(),
                         notes = notes.trim(),

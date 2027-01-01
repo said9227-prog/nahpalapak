@@ -375,6 +375,7 @@ fun SupplierEditorDialog(
         phone: String,
         managerPhone: String,
         salesPhone: String,
+        warehousePhone: String,
         email: String,
         address: String,
         notes: String
@@ -384,6 +385,7 @@ fun SupplierEditorDialog(
     var phone by remember { mutableStateOf(existing?.phone.orEmpty()) }
     var managerPhone by remember { mutableStateOf(existing?.managerPhone.orEmpty()) }
     var salesPhone by remember { mutableStateOf(existing?.salesPhone.orEmpty()) }
+    var warehousePhone by remember { mutableStateOf(existing?.warehousePhone.orEmpty()) }
     var email by remember { mutableStateOf(existing?.email.orEmpty()) }
     var address by remember { mutableStateOf(existing?.address.orEmpty()) }
     var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
@@ -440,6 +442,13 @@ fun SupplierEditorDialog(
                     testTag = "supplier_sales_phone_input",
                     contactsButtonTestTag = "supplier_sales_phone_contacts_btn"
                 )
+                PhoneInputWithContactsField(
+                    value = warehousePhone,
+                    onValueChange = { warehousePhone = it },
+                    label = "رقم أمين المخازن",
+                    testTag = "supplier_warehouse_phone_input",
+                    contactsButtonTestTag = "supplier_warehouse_phone_contacts_btn"
+                )
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -472,7 +481,7 @@ fun SupplierEditorDialog(
                     if (name.trim().isEmpty()) {
                         showError = true
                     } else {
-                        onSave(name, phone, managerPhone, salesPhone, email, address, notes)
+                        onSave(name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes)
                     }
                 },
                 modifier = Modifier.testTag("supplier_save_btn")

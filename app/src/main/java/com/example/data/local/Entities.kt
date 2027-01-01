@@ -20,6 +20,7 @@ data class SupplierEntity(
     val phone: String = "",
     @ColumnInfo(name = "manager_phone") val managerPhone: String = "",
     @ColumnInfo(name = "sales_phone") val salesPhone: String = "",
+    @ColumnInfo(name = "warehouse_phone") val warehousePhone: String = "",
     val email: String = "",
     val address: String = "",
     val notes: String = "",

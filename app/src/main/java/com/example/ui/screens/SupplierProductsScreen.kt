@@ -468,13 +468,14 @@ fun SupplierProductsScreen(
         SupplierEditorDialog(
             existing = current,
             onDismiss = { showEditSupplier = false },
-            onSave = { name, phone, managerPhone, salesPhone, email, address, notes ->
+            onSave = { name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes ->
                 viewModel.saveSupplier(
                     id = current.id,
                     name = name,
                     phone = phone,
                     managerPhone = managerPhone,
                     salesPhone = salesPhone,
+                    warehousePhone = warehousePhone,
                     email = email,
                     address = address,
                     notes = notes
@@ -575,6 +576,7 @@ private fun SupplierInfoHeaderCard(
                     supplier.phone.isNotBlank() ||
                         supplier.managerPhone.isNotBlank() ||
                         supplier.salesPhone.isNotBlank() ||
+                        supplier.warehousePhone.isNotBlank() ||
                         supplier.email.isNotBlank() ||
                         supplier.address.isNotBlank() ||
                         supplier.notes.isNotBlank()
@@ -590,6 +592,9 @@ private fun SupplierInfoHeaderCard(
                     }
                     if (supplier.salesPhone.isNotBlank()) {
                         DialableInfoLine("رقم المبيعات", supplier.salesPhone, onDial)
+                    }
+                    if (supplier.warehousePhone.isNotBlank()) {
+                        DialableInfoLine("رقم أمين المخازن", supplier.warehousePhone, onDial)
                     }
                     if (supplier.email.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
