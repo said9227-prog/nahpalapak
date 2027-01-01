@@ -793,12 +793,13 @@ fun ProductFormScreen(
     if (showAddSupplierDialog) {
         SupplierEditorDialog(
             onDismiss = { showAddSupplierDialog = false },
-            onSave = { name, phone, managerPhone, salesPhone, email, address, notes ->
+            onSave = { name, phone, managerPhone, salesPhone, warehousePhone, email, address, notes ->
                 viewModel.saveSupplier(
                     name = name,
                     phone = phone,
                     managerPhone = managerPhone,
                     salesPhone = salesPhone,
+                    warehousePhone = warehousePhone,
                     email = email,
                     address = address,
                     notes = notes,
