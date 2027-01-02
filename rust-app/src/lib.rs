@@ -268,8 +268,9 @@ fn create_window(store: Arc<Mutex<PharmacyStore>>) -> MainWindow {
     });
 
     let weak = ui.as_weak();
+    let db = store.clone();
     ui.on_refresh_data(move || {
-        if let Some(ui) = weak.upgrade() { refresh_lists(&ui, &store, "", "", "", ""); }
+        if let Some(ui) = weak.upgrade() { refresh_lists(&ui, &db, "", "", "", ""); }
     });
 
     let weak = ui.as_weak();
