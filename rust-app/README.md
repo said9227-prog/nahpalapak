@@ -20,10 +20,7 @@ cargo apk2 build --target aarch64-linux-android --lib --release
 ```
 
 ## Migration safety
-This first milestone validates the native Rust/Slint Android shell and arithmetic engine.
-It does NOT yet replace inventory, suppliers, Room data, expiry alarms, contacts, camera,
-PDF/Excel export, or backup. Those modules must be ported and tested before this branch
-can replace the production app. Existing production data must be migrated and verified
+The Rust core now contains typed supplier/product/tender models, Arabic/English search normalization, expiry evaluation, CSV escaping, and a SQLite repository with automated persistence and referential-integrity tests. The Slint screen remains a navigation prototype: Android UI forms, media picker/camera integration, scheduled notifications, PDF/XLSX generation, settings/password flows, and full legacy Room migration remain separate implementation milestones and are not claimed complete. Existing production data must be migrated and verified
 before changing the application package or publishing an update.
 
 ## Size and battery
