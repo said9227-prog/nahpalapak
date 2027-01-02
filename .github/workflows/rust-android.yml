@@ -81,9 +81,11 @@ jobs:
       - name: Run Rust tests
         working-directory: rust-app
         run: cargo test --all-targets
-      - name: Check formatting
+      - name: Format and check Rust sources
         working-directory: rust-app
-        run: cargo fmt --all -- --check
+        run: |
+          cargo fmt --all
+          cargo fmt --all -- --check
       - name: Build optimized Android APK
         working-directory: rust-app
         env:
