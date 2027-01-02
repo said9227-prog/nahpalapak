@@ -57,6 +57,7 @@ export component MainWindow inherits Window {
     callback refresh-data();
     callback save-tender(string, string, string, string);
     callback export-report();
+    callback export-excel();
     callback backup-data();
     callback show-features(string);
 
@@ -199,6 +200,7 @@ export component MainWindow inherits Window {
                         Text { text: "التقارير والمشاركة والنسخ الاحتياطي"; color: #087653; font-size: 18px; }
                         HorizontalBox {
                             Button { text: "تصدير تقرير CSV"; clicked => { root.export-report(); } }
+                            Button { text: "تصدير Excel"; clicked => { root.export-excel(); } }
                             Button { text: "نسخ احتياطي JSON"; clicked => { root.backup-data(); } }
                         }
                         Button { text: "عرض حالة التنبيهات والقوائم"; clicked => { root.show-features("alerts"); } }
