@@ -71,6 +71,10 @@ jobs:
           set -euo pipefail
           test -n "${ANDROID_NDK_ROOT:-}"
           test -x "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+      - name: Install Slint host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev
       - name: Install cargo-apk2
         run: cargo install cargo-apk2 --locked
       - name: Run Rust tests
