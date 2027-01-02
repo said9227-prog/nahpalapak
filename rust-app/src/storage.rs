@@ -227,10 +227,12 @@ impl PharmacyStore {
             self.conn.execute(
                 "INSERT INTO products(
                     supplier_id,name_ar,name_en,normalized_search,strength_value,strength_unit,
-                    ingredient_ar,ingredient_en,quantity,dosage_form_ar,dosage_form_en,price,currency_code,
-                    expiry_date_epoch_day,quotation_date_epoch_day,manufacturer,country_of_origin,image_path,
-                    created_at,updated_at
-                 ) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'',?11,?12,?13,?14,?15,?16,?17,?18,?18)",
+                    ingredient_ar,ingredient_en,is_compound_ingredient,compound_components,quantity,
+                    dosage_form_id,dosage_form_ar,dosage_form_en,price,currency_code,
+                    expiry_date_epoch_day,quotation_date_epoch_day,manufacturer,country_of_origin,
+                    image_path,thumbnail_path,audio_path,audio_file_name,audio_mime_type,
+                    audio_size_bytes,audio_duration_ms,notes,created_at,updated_at
+                 ) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,0,'',?9,NULL,?10,'',?11,?12,?13,?14,?15,?16,?17,NULL,NULL,NULL,NULL,NULL,NULL,'',?18,?18)",
                 params![product.supplier_id, product.name_ar, product.name_en, normalized, strength_value,
                     strength_unit, product.scientific_name_ar, product.scientific_name_en, product.quantity,
                     product.dosage_form_ar, product.price, currency, product.expiry_epoch_day,
