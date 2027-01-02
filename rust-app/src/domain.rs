@@ -45,7 +45,7 @@ pub fn expiry_status(expiry_day: Option<i64>, today: i64, critical: i64, urgent:
 
 pub fn normalize_search(input: &str) -> String {
     input.chars().filter(|c| !matches!(*c, '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}'))
-        .map(|c| match c { 'أ'|'إ'|'آ'|'ٱ' => 'ا', 'ى' => 'ي', 'ؤ' => 'و', 'ئ' => 'ي', c => c.to_ascii_lowercase() })
+        .map(|c| match c { 'أ'|'إ'|'آ'|'ٱ' => 'ا', 'ى' => 'ي', 'ؤ' => 'و', 'ئ' => 'ي', 'ة' => 'ه', c => c.to_ascii_lowercase() })
         .collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
