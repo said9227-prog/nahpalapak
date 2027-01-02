@@ -1,0 +1,95 @@
+name: Rust Android APK
+
+on:
+  push:
+    branches: [rust-native-rebuild]
+    paths:
+      - "rust-app/**"
+      - ".github/workflows/rust-android.yml"
+  pull_request:
+    branches: [rust-native-rebuild]
+    paths:
+      - "rust-app/**"
+      - ".github/workflows/rust-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: aarch64-linux-android
+
+      - name: Configure Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-app
+
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.14904259"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/30.0.14904259" >> "$GITHUB_ENV"
+          test -d "$ANDROID_HOME/ndk/30.0.14904259"
+
+      - name: Install cargo-apk2
+        run: cargo install cargo-apk2 --locked
+
+      - name: Run Rust tests
+        working-directory: rust-app
+        run: cargo test --locked
+
+      - name: Check formatting
+        working-directory: rust-app
+        run: cargo fmt --all -- --check
+
+      - name: Build optimized Android APK
+        working-directory: rust-app
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
+        run: cargo apk2 build --target aarch64-linux-android --lib --release
+
+      - name: Verify and report APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find rust-app/target -type f -path '*/apk/*.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          echo "APK: $APK"
+          du -h "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+
+      - name: Upload Rust APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: nahbal-pharma-rust-arm64-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 30
