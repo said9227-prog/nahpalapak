@@ -243,7 +243,7 @@ impl PharmacyStore {
                 "UPDATE products SET supplier_id=?1,name_ar=?2,name_en=?3,normalized_search=?4,
                  strength_value=?5,strength_unit=?6,ingredient_ar=?7,ingredient_en=?8,quantity=?9,
                  dosage_form_ar=?10,price=?11,currency_code=?12,expiry_date_epoch_day=?13,
-                 quotation_date_epoch_day=?14,manufacturer=?15,country_of_origin=?16,image_path=?17,updated_at=?18
+                 quotation_date_epoch_day=?14,manufacturer=?15,country_of_origin=?16,image_path=COALESCE(?17,image_path),updated_at=?18
                  WHERE id=?19",
                 params![product.supplier_id, product.name_ar, product.name_en, normalized, strength_value,
                     strength_unit, product.scientific_name_ar, product.scientific_name_en, product.quantity,
