@@ -66,9 +66,29 @@ impl PharmacyStore {
             Ok(p.id)
         }
     }
+    pub fn delete_supplier(&self,id:i64)->Result<bool,StoreError>{
+        Ok(self.conn.execute("DELETE FROM suppliers WHERE id=?1",[id])?==1)
+    }
+    pub fn supplier(&self,id:i64)->Result<Option<Supplier>,StoreError>{
+        self.conn.query_row("SELECT id,name,general_phone,manager_phone,sales_phone,warehouse_phone FROM suppliers WHERE id=?1",[id],
+            |r|Ok(Supplier{id:r.get(0)?,name:r.get(1)?,general_phone:r.get(2)?,manager_phone:r.get(3)?,sales_phone:r.get(4)?,warehouse_phone:r.get(5)?}))
+            .optional().map_err(StoreError::from)
+    }
     pub fn products(&self)->Result<Vec<Product>,StoreError>{
         let mut q=self.conn.prepare("SELECT id,supplier_id,name_ar,name_en,scientific_name_ar,scientific_name_en,strength,dosage_form_ar,quantity,price,currency,manufacturer,country_of_origin,expiry_epoch_day,quotation_epoch_day,image_path FROM products ORDER BY name_ar")?;
         let rows=q.query_map([],|r|Ok(Product{id:r.get(0)?,supplier_id:r.get(1)?,name_ar:r.get(2)?,name_en:r.get(3)?,scientific_name_ar:r.get(4)?,scientific_name_en:r.get(5)?,strength:r.get(6)?,dosage_form_ar:r.get(7)?,quantity:r.get(8)?,price:r.get(9)?,currency:r.get(10)?,manufacturer:r.get(11)?,country_of_origin:r.get(12)?,expiry_epoch_day:r.get(13)?,quotation_epoch_day:r.get(14)?,image_path:r.get(15)?}))?;
+        Ok(rows.collect::<Result<Vec<_>,_>>()?)
+    }
+    pub fn search_products(&self,query:&str)->Result<Vec<Product>,StoreError>{
+        let needle=format!("%{}%",crate::domain::normalize_search(query));
+        let mut q=self.conn.prepare("SELECT p.id,p.supplier_id,p.name_ar,p.name_en,p.scientific_name_ar,p.scientific_name_en,p.strength,p.dosage_form_ar,p.quantity,p.price,p.currency,p.manufacturer,p.country_of_origin,p.expiry_epoch_day,p.quotation_epoch_day,p.image_path
+          FROM products p JOIN suppliers s ON s.id=p.supplier_id
+          WHERE ?1='' OR lower(p.name_ar) LIKE lower(?2) OR lower(p.name_en) LIKE lower(?2)
+          OR lower(p.scientific_name_ar) LIKE lower(?2) OR lower(p.scientific_name_en) LIKE lower(?2)
+          OR lower(p.strength) LIKE lower(?2) OR lower(p.manufacturer) LIKE lower(?2)
+          OR lower(p.country_of_origin) LIKE lower(?2) OR lower(s.name) LIKE lower(?2)
+          ORDER BY p.name_ar")?;
+        let rows=q.query_map(params![query,needle],|r|Ok(Product{id:r.get(0)?,supplier_id:r.get(1)?,name_ar:r.get(2)?,name_en:r.get(3)?,scientific_name_ar:r.get(4)?,scientific_name_en:r.get(5)?,strength:r.get(6)?,dosage_form_ar:r.get(7)?,quantity:r.get(8)?,price:r.get(9)?,currency:r.get(10)?,manufacturer:r.get(11)?,country_of_origin:r.get(12)?,expiry_epoch_day:r.get(13)?,quotation_epoch_day:r.get(14)?,image_path:r.get(15)?}))?;
         Ok(rows.collect::<Result<Vec<_>,_>>()?)
     }
     pub fn delete_product(&self,id:i64)->Result<bool,StoreError>{Ok(self.conn.execute("DELETE FROM products WHERE id=?1",[id])?==1)}
@@ -97,6 +117,16 @@ mod tests {
  #[test] fn supplier_delete_is_restricted_while_products_exist(){
    let db=PharmacyStore::in_memory().unwrap();let sid=db.save_supplier(&supplier()).unwrap();db.save_product(&product(sid)).unwrap();
    assert!(db.conn.execute("DELETE FROM suppliers WHERE id=?1",[sid]).is_err());
+ }
+ #[test] fn supplier_update_delete_and_search_work(){
+   let db=PharmacyStore::in_memory().unwrap();let mut s=supplier();let sid=db.save_supplier(&s).unwrap();
+   s.id=sid;s.name="Eram Medical".into();db.save_supplier(&s).unwrap();
+   assert_eq!(db.supplier(sid).unwrap().unwrap().name,"Eram Medical");
+   db.save_product(&product(sid)).unwrap();
+   assert_eq!(db.search_products("دواء").unwrap().len(),1);
+   assert!(db.delete_supplier(sid).is_err());
+   assert!(db.delete_product(1).unwrap());
+   assert!(db.delete_supplier(sid).unwrap());
  }
  #[test] fn tender_is_saved_and_loaded(){
    let db=PharmacyStore::in_memory().unwrap();let t=Tender{id:9,title:"طلب".into(),organization:"مستشفى".into(),due_epoch_day:None,lines:vec![TenderLine{product_id:2,requested_quantity:5.0,notes:"".into()}]};
