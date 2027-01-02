@@ -86,7 +86,18 @@ jobs:
         run: |
           cargo fmt --all
           cargo fmt --all -- --check
-      - name: Build optimized Android APK
+      - name: Configure existing Android signing key
+        shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$DEBUG_KEYSTORE_BASE64" || { echo "::error::DEBUG_KEYSTORE_BASE64 secret is required"; exit 1; }
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/nahbal-debug.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/nahbal-debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "CARGO_APK_RELEASE_KEYSTORE=$RUNNER_TEMP/nahbal-debug.keystore" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Build optimized signed Android APK
         working-directory: rust-app
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
@@ -101,6 +112,9 @@ jobs:
           echo "APK: $APK"
           du -h "$APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - name: Clean up signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nahbal-debug.keystore"
       - uses: actions/upload-artifact@v5
         with:
           name: nahbal-pharma-rust-arm64-apk
