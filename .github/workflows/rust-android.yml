@@ -107,9 +107,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find rust-app/target -type f -name '*.apk' -print -quit)"
-          test -n "$APK" && test -s "$APK"
+          APK="rust-app/target/release/apk/nahbal-pharma-rust.apk"
+          test -s "$APK" || { echo "::error::Aligned signed APK was not produced"; find rust-app/target -type f -name '*.apk' -print; exit 1; }
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          "$ZIPALIGN" -c -v 4 "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           echo "APK: $APK"
+          sha256sum "$APK"
           du -h "$APK"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
       - name: Clean up signing key
