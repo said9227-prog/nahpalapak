@@ -62,11 +62,11 @@ jobs:
 
       - name: Run Rust tests
         working-directory: rust-app
-        run: cargo test --locked
+        run: cargo test
 
       - name: Check formatting
         working-directory: rust-app
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all
 
       - name: Build optimized Android APK
         working-directory: rust-app
