@@ -39,6 +39,20 @@ fn parse_day(value: &str) -> Option<i64> {
     Some(era * 146097 + doe - 719468)
 }
 
+fn format_day(days: i64) -> String {
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
 fn refresh_lists(ui: &MainWindow, store: &Arc<Mutex<PharmacyStore>>, query: &str, supplier_filter: &str, origin_filter: &str, dosage_filter: &str) {
     let Ok(db) = store.lock() else {
         ui.set_status_text("تعذر الوصول إلى قاعدة البيانات".into());
@@ -121,6 +135,23 @@ fn create_window(store: Arc<Mutex<PharmacyStore>>) -> MainWindow {
 
     let weak = ui.as_weak();
     let db = store.clone();
+    ui.on_load_supplier(move |id| {
+        let Some(ui) = weak.upgrade() else { return; };
+        let Ok(id) = id.to_string().trim().parse::<i64>() else { ui.set_status_text("رقم المورد غير صحيح".into()); return; };
+        match db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|store| store.supplier(id).map_err(|e| format!("{e:?}"))) {
+            Ok(Some(s)) => {
+                ui.set_supplier_id(s.id.to_string().into()); ui.set_supplier_name(s.name.into());
+                ui.set_supplier_phone(s.general_phone.into()); ui.set_manager_phone(s.manager_phone.into());
+                ui.set_sales_phone(s.sales_phone.into()); ui.set_warehouse_phone(s.warehouse_phone.into());
+                ui.set_status_text("تم تحميل بيانات المورد للتعديل".into());
+            }
+            Ok(None) => ui.set_status_text("المورد غير موجود".into()),
+            Err(e) => ui.set_status_text(format!("تعذر تحميل المورد: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
     ui.on_delete_supplier(move |id| {
         let Some(ui) = weak.upgrade() else { return; };
         let Ok(id) = id.to_string().trim().parse::<i64>() else { ui.set_status_text("رقم المورد غير صحيح".into()); return; };
@@ -176,6 +207,29 @@ fn create_window(store: Arc<Mutex<PharmacyStore>>) -> MainWindow {
                 refresh_lists(&ui, &db, "", "", "", "");
             }
             Err(e) => ui.set_status_text(format!("فشل حفظ الصنف: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
+    ui.on_load_product(move |id| {
+        let Some(ui) = weak.upgrade() else { return; };
+        let Ok(id) = id.to_string().trim().parse::<i64>() else { ui.set_status_text("رقم الصنف غير صحيح".into()); return; };
+        match db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|store| store.product(id).map_err(|e| format!("{e:?}"))) {
+            Ok(Some(p)) => {
+                ui.set_product_id(p.id.to_string().into()); ui.set_product_supplier_id(p.supplier_id.to_string().into());
+                ui.set_name_ar(p.name_ar.into()); ui.set_name_en(p.name_en.into());
+                ui.set_scientific_ar(p.scientific_name_ar.into()); ui.set_scientific_en(p.scientific_name_en.into());
+                ui.set_strength(p.strength.into()); ui.set_dosage_form(p.dosage_form_ar.into());
+                ui.set_quantity(p.quantity.to_string().into()); ui.set_price(p.price.to_string().into());
+                ui.set_currency(p.currency.into()); ui.set_manufacturer(p.manufacturer.into());
+                ui.set_origin(p.country_of_origin.into());
+                ui.set_expiry_date(p.expiry_epoch_day.map(format_day).unwrap_or_default().into());
+                ui.set_quotation_date(p.quotation_epoch_day.map(format_day).unwrap_or_default().into());
+                ui.set_status_text("تم تحميل بيانات الصنف للتعديل".into());
+            }
+            Ok(None) => ui.set_status_text("الصنف غير موجود".into()),
+            Err(e) => ui.set_status_text(format!("تعذر تحميل الصنف: {e}").into()),
         }
     });
 
