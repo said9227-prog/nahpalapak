@@ -1,4 +1,5 @@
 name: Rust Android APK
+# Rust-only build: legacy Kotlin/Gradle application sources are intentionally removed.
 
 on:
   push:
