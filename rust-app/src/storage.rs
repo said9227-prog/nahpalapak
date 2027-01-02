@@ -125,6 +125,10 @@ impl PharmacyStore {
         Ok(rows)
     }
 
+    pub fn product(&self, id: i64) -> Result<Option<Product>, StoreError> {
+        Ok(self.products()?.into_iter().find(|product| product.id == id))
+    }
+
     pub fn delete_product(&self,id:i64)->Result<bool,StoreError>{Ok(self.conn.execute("DELETE FROM products WHERE id=?1",[id])?==1)}
     pub fn save_tender(&self, tender: &Tender) -> Result<i64, StoreError> {
         let mut saved = tender.clone();
