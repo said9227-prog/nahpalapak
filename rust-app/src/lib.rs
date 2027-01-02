@@ -1,3 +1,5 @@
+pub mod domain;
+
 slint::include_modules!();
 
 fn section_content(section: &str) -> (&'static str, &'static str) {
