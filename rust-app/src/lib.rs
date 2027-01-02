@@ -279,18 +279,34 @@ impl EmptyFallback for String {
 }
 
 fn open_store() -> Result<PharmacyStore, String> {
-    let base = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
-    let path = base.join("nahbal_pharma_rust.db");
-    PharmacyStore::open(path.to_str().ok_or_else(|| "invalid database path".to_string())?).map_err(|e| format!("{e:?}"))
+    let path = if let Some(path) = std::env::var_os("NAHBAL_DB_PATH") {
+        PathBuf::from(path)
+    } else {
+        let base = std::env::var_os("HOME").map(PathBuf::from)
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        std::fs::create_dir_all(&base).map_err(|error| error.to_string())?;
+        base.join("nahbal_pharma.db")
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    PharmacyStore::open(path.to_str().ok_or_else(|| "invalid database path".to_string())?)
+        .map_err(|error| format!("{error:?}"))
 }
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
     if let Some(internal) = app.internal_data_path() {
-        // Set app-private storage before any database or UI worker is created.
-        unsafe { std::env::set_var("HOME", internal); }
+        // NativeActivity exposes files/; Room stores its database beside it in databases/.
+        let app_root = internal.parent().unwrap_or(&internal);
+        let room_database = app_root.join("databases").join("nahbal_pharma.db");
+        let _ = std::fs::create_dir_all(app_root.join("databases"));
+        // Set paths before any database or UI worker is created.
+        unsafe {
+            std::env::set_var("HOME", &internal);
+            std::env::set_var("NAHBAL_DB_PATH", &room_database);
+        }
     }
     slint::android::init(app).expect("Slint Android initialization failed");
     let store = Arc::new(Mutex::new(open_store().expect("Unable to open pharmacy database")));
