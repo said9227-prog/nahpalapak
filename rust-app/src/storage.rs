@@ -79,27 +79,86 @@ impl PharmacyStore {
         let rows=q.query_map([],|r|Ok(Product{id:r.get(0)?,supplier_id:r.get(1)?,name_ar:r.get(2)?,name_en:r.get(3)?,scientific_name_ar:r.get(4)?,scientific_name_en:r.get(5)?,strength:r.get(6)?,dosage_form_ar:r.get(7)?,quantity:r.get(8)?,price:r.get(9)?,currency:r.get(10)?,manufacturer:r.get(11)?,country_of_origin:r.get(12)?,expiry_epoch_day:r.get(13)?,quotation_epoch_day:r.get(14)?,image_path:r.get(15)?}))?;
         Ok(rows.collect::<Result<Vec<_>,_>>()?)
     }
-    pub fn search_products(&self,query:&str)->Result<Vec<Product>,StoreError>{
-        let needle=format!("%{}%",crate::domain::normalize_search(query));
-        let mut q=self.conn.prepare("SELECT p.id,p.supplier_id,p.name_ar,p.name_en,p.scientific_name_ar,p.scientific_name_en,p.strength,p.dosage_form_ar,p.quantity,p.price,p.currency,p.manufacturer,p.country_of_origin,p.expiry_epoch_day,p.quotation_epoch_day,p.image_path
-          FROM products p JOIN suppliers s ON s.id=p.supplier_id
-          WHERE ?1='' OR lower(p.name_ar) LIKE lower(?2) OR lower(p.name_en) LIKE lower(?2)
-          OR lower(p.scientific_name_ar) LIKE lower(?2) OR lower(p.scientific_name_en) LIKE lower(?2)
-          OR lower(p.strength) LIKE lower(?2) OR lower(p.manufacturer) LIKE lower(?2)
-          OR lower(p.country_of_origin) LIKE lower(?2) OR lower(s.name) LIKE lower(?2)
-          ORDER BY p.name_ar")?;
-        let rows=q.query_map(params![query,needle],|r|Ok(Product{id:r.get(0)?,supplier_id:r.get(1)?,name_ar:r.get(2)?,name_en:r.get(3)?,scientific_name_ar:r.get(4)?,scientific_name_en:r.get(5)?,strength:r.get(6)?,dosage_form_ar:r.get(7)?,quantity:r.get(8)?,price:r.get(9)?,currency:r.get(10)?,manufacturer:r.get(11)?,country_of_origin:r.get(12)?,expiry_epoch_day:r.get(13)?,quotation_epoch_day:r.get(14)?,image_path:r.get(15)?}))?;
-        Ok(rows.collect::<Result<Vec<_>,_>>()?)
+    pub fn search_products(&self, query: &str) -> Result<Vec<Product>, StoreError> {
+        let suppliers = self.suppliers()?;
+        let needle = crate::domain::normalize_search(query);
+        let mut products = self.products()?;
+        products.retain(|product| {
+            if needle.is_empty() { return true; }
+            suppliers.iter().find(|supplier| supplier.id == product.supplier_id)
+                .is_some_and(|supplier| crate::domain::matches_product(product, supplier, query))
+        });
+        Ok(products)
     }
+
+    pub fn products_for_supplier(&self, supplier_id: i64) -> Result<Vec<Product>, StoreError> {
+        Ok(self.products()?.into_iter().filter(|p| p.supplier_id == supplier_id).collect())
+    }
+
+    pub fn supplier_product_count(&self, supplier_id: i64) -> Result<usize, StoreError> {
+        let count: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM products WHERE supplier_id=?1", [supplier_id], |row| row.get(0)
+        )?;
+        Ok(count.max(0) as usize)
+    }
+
+    pub fn compare_prices(&self, query: &str) -> Result<Vec<(Product, Supplier)>, StoreError> {
+        let suppliers = self.suppliers()?;
+        let needle = crate::domain::normalize_search(query);
+        let mut rows = Vec::new();
+        for product in self.products()? {
+            if !needle.is_empty() && ![
+                &product.name_ar, &product.name_en, &product.scientific_name_ar,
+                &product.scientific_name_en, &product.strength
+            ].iter().any(|field| crate::domain::normalize_search(field).contains(&needle)) {
+                continue;
+            }
+            if let Some(supplier) = suppliers.iter().find(|s| s.id == product.supplier_id) {
+                rows.push((product, supplier.clone()));
+            }
+        }
+        rows.sort_by(|a, b| {
+            let ka = crate::domain::normalize_search(&a.0.name_en);
+            let kb = crate::domain::normalize_search(&b.0.name_en);
+            ka.cmp(&kb).then_with(|| a.0.currency.cmp(&b.0.currency)).then_with(|| a.0.price.total_cmp(&b.0.price))
+        });
+        Ok(rows)
+    }
+
     pub fn delete_product(&self,id:i64)->Result<bool,StoreError>{Ok(self.conn.execute("DELETE FROM products WHERE id=?1",[id])?==1)}
-    pub fn save_tender(&self,t:&Tender)->Result<(),StoreError>{
-        let json=serde_json::to_string(t)?;
-        self.conn.execute("INSERT INTO tenders(id,title,payload_json) VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,payload_json=excluded.payload_json",
-            params![t.id,t.title,json])?; Ok(())
+    pub fn save_tender(&self, tender: &Tender) -> Result<i64, StoreError> {
+        let mut saved = tender.clone();
+        if saved.id == 0 {
+            let initial = serde_json::to_string(&saved)?;
+            self.conn.execute("INSERT INTO tenders(title,payload_json) VALUES(?1,?2)", params![saved.title, initial])?;
+            saved.id = self.conn.last_insert_rowid();
+        }
+        let json = serde_json::to_string(&saved)?;
+        self.conn.execute(
+            "INSERT INTO tenders(id,title,payload_json) VALUES(?1,?2,?3) ON CONFLICT(id) DO UPDATE SET title=excluded.title,payload_json=excluded.payload_json",
+            params![saved.id, saved.title, json]
+        )?;
+        Ok(saved.id)
     }
-    pub fn tender(&self,id:i64)->Result<Option<Tender>,StoreError>{
-        let json:Option<String>=self.conn.query_row("SELECT payload_json FROM tenders WHERE id=?1",[id],|r|r.get(0)).optional()?;
-        json.map(|v|serde_json::from_str(&v).map_err(StoreError::from)).transpose()
+
+    pub fn tender(&self, id: i64) -> Result<Option<Tender>, StoreError> {
+        let json: Option<String> = self.conn.query_row(
+            "SELECT payload_json FROM tenders WHERE id=?1", [id], |r| r.get(0)
+        ).optional()?;
+        json.map(|value| serde_json::from_str(&value).map_err(StoreError::from)).transpose()
+    }
+
+    pub fn tenders(&self) -> Result<Vec<Tender>, StoreError> {
+        let mut q = self.conn.prepare("SELECT payload_json FROM tenders ORDER BY id DESC")?;
+        let rows = q.query_map([], |row| row.get::<_, String>(0))?;
+        rows.map(|row| {
+            let json = row?;
+            serde_json::from_str(&json).map_err(StoreError::from)
+        }).collect()
+    }
+
+    pub fn delete_tender(&self, id: i64) -> Result<bool, StoreError> {
+        Ok(self.conn.execute("DELETE FROM tenders WHERE id=?1", [id])? == 1)
     }
 }
 
@@ -127,6 +186,14 @@ mod tests {
    assert!(db.delete_supplier(sid).is_err());
    assert!(db.delete_product(1).unwrap());
    assert!(db.delete_supplier(sid).unwrap());
+ }
+ #[test] fn normalized_search_and_supplier_comparison_are_available(){
+   let db=PharmacyStore::in_memory().unwrap();let sid=db.save_supplier(&supplier()).unwrap();
+   let mut p=product(sid);p.name_ar="إِبْرَة".into();p.name_en="Syringe".into();db.save_product(&p).unwrap();
+   assert_eq!(db.search_products("ابره").unwrap().len(),1);
+   assert_eq!(db.products_for_supplier(sid).unwrap().len(),1);
+   assert_eq!(db.supplier_product_count(sid).unwrap(),1);
+   assert_eq!(db.compare_prices("syringe").unwrap().len(),1);
  }
  #[test] fn tender_is_saved_and_loaded(){
    let db=PharmacyStore::in_memory().unwrap();let t=Tender{id:9,title:"طلب".into(),organization:"مستشفى".into(),due_epoch_day:None,lines:vec![TenderLine{product_id:2,requested_quantity:5.0,notes:"".into()}]};
