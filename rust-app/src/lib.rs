@@ -307,6 +307,21 @@ fn create_window(store: Arc<Mutex<PharmacyStore>>) -> MainWindow {
 
     let weak = ui.as_weak();
     let db = store.clone();
+    ui.on_export_excel(move || {
+        let Some(ui) = weak.upgrade() else { return; };
+        let result = db.lock().map_err(|_| "database lock poisoned".to_string())
+            .and_then(|db| db.report_xlsx().map_err(|e| format!("{e:?}")));
+        match result {
+            Ok(bytes) => match export_file("nahbal-inventory-report.xlsx", &bytes) {
+                Ok(path) => ui.set_feature_output(format!("تم إنشاء ملف Excel: {}", path.display()).into()),
+                Err(e) => ui.set_status_text(format!("تعذر حفظ Excel: {e}").into()),
+            },
+            Err(e) => ui.set_status_text(format!("تعذر إنشاء Excel: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
     ui.on_backup_data(move || {
         let Some(ui) = weak.upgrade() else { return; };
         let result = db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|db| db.backup_json().map_err(|e| format!("{e:?}")));
