@@ -45,17 +45,20 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK and NDK
+      - name: Install Android SDK packages
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: "12266719"
+          packages: "platform-tools,platforms;android-35,build-tools;35.0.0,ndk;30.0.14904259"
+          tools: ""
 
-      - name: Install Android platform and NDK
+      - name: Configure Android NDK
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.14904259"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/30.0.14904259" >> "$GITHUB_ENV"
           test -d "$ANDROID_HOME/ndk/30.0.14904259"
+          test -x "$ANDROID_HOME/ndk/30.0.14904259/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
 
       - name: Install cargo-apk2
         run: cargo install cargo-apk2 --locked
@@ -66,7 +69,7 @@ jobs:
 
       - name: Check formatting
         working-directory: rust-app
-        run: cargo fmt --all
+        run: cargo fmt --all -- --check
 
       - name: Build optimized Android APK
         working-directory: rust-app
