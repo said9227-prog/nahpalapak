@@ -427,6 +427,63 @@ mod tests {
     }
 
     #[test]
+    fn opening_existing_room_v6_database_preserves_existing_records_and_media() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys=ON;
+             CREATE TABLE suppliers(
+                id INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,normalized_name TEXT NOT NULL,
+                phone TEXT NOT NULL,manager_phone TEXT NOT NULL,sales_phone TEXT NOT NULL,
+                warehouse_phone TEXT NOT NULL,email TEXT NOT NULL,address TEXT NOT NULL,notes TEXT NOT NULL,
+                created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL
+             );
+             CREATE TABLE currencies(
+                code TEXT PRIMARY KEY NOT NULL,name_ar TEXT NOT NULL,name_en TEXT NOT NULL,
+                flag_emoji TEXT NOT NULL,symbol TEXT NOT NULL,sort_order INTEGER NOT NULL,is_custom INTEGER NOT NULL
+             );
+             CREATE TABLE dosage_forms(
+                id INTEGER PRIMARY KEY NOT NULL,name_en TEXT NOT NULL,name_ar TEXT NOT NULL,
+                sort_order INTEGER NOT NULL,is_custom INTEGER NOT NULL
+             );
+             CREATE TABLE products(
+                id INTEGER PRIMARY KEY NOT NULL,supplier_id INTEGER NOT NULL,name_ar TEXT NOT NULL,
+                name_en TEXT NOT NULL,normalized_search TEXT NOT NULL,strength_value REAL,strength_unit TEXT,
+                ingredient_ar TEXT NOT NULL,ingredient_en TEXT NOT NULL,is_compound_ingredient INTEGER NOT NULL,
+                compound_components TEXT NOT NULL,quantity REAL NOT NULL,dosage_form_id INTEGER,
+                dosage_form_ar TEXT NOT NULL,dosage_form_en TEXT NOT NULL,price REAL NOT NULL,
+                currency_code TEXT NOT NULL,expiry_date_epoch_day INTEGER,quotation_date_epoch_day INTEGER,
+                manufacturer TEXT NOT NULL,country_of_origin TEXT NOT NULL,image_path TEXT,thumbnail_path TEXT,
+                audio_path TEXT,audio_file_name TEXT,audio_mime_type TEXT,audio_size_bytes INTEGER,
+                audio_duration_ms INTEGER,notes TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,
+                FOREIGN KEY(supplier_id) REFERENCES suppliers(id) ON DELETE RESTRICT,
+                FOREIGN KEY(currency_code) REFERENCES currencies(code) ON DELETE RESTRICT
+             );
+             INSERT INTO currencies VALUES('YER','ريال يمني','Yemeni Rial','','ر.ي',1,0);
+             INSERT INTO suppliers VALUES(7,'مورد قديم','مورد قديم','777','111','222','333','','','',100,100);
+             INSERT INTO products VALUES(
+                12,7,'صنف قديم','Old Product','old product',1.0,'g','مادة علمية','ingredient',0,'',5,
+                NULL,'حقن','injection',1200,'YER',21000,NULL,'Factory','Yemen',
+                '/data/old-image.jpg','/data/old-thumb.jpg','/data/old-audio.m4a','old.m4a','audio/mp4',1234,5000,'ملاحظات',100,100
+             );
+             PRAGMA user_version=6;"
+        ).unwrap();
+
+        let db = PharmacyStore::initialize(conn).unwrap();
+        assert_eq!(db.supplier(7).unwrap().unwrap().warehouse_phone, "333");
+        let mut old = db.product(12).unwrap().unwrap();
+        assert_eq!(old.image_path.as_deref(), Some("/data/old-image.jpg"));
+        assert_eq!(old.scientific_name_en, "ingredient");
+        old.price = 1300.0;
+        old.image_path = None;
+        db.save_product(&old).unwrap();
+        let check = db.product(12).unwrap().unwrap();
+        assert_eq!(check.price, 1300.0);
+        assert_eq!(check.image_path.as_deref(), Some("/data/old-image.jpg"));
+        let version: i64 = db.conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        assert_eq!(version, 6);
+    }
+
+    #[test]
     fn tender_is_saved_and_loaded() {
         let db = PharmacyStore::in_memory().unwrap();
         let tender = Tender { id: 9, title: "طلب".into(), organization: "مستشفى".into(),
