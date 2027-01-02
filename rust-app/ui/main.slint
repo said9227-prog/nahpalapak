@@ -1,0 +1,213 @@
+import { Button, VerticalBox, HorizontalBox, LineEdit, ScrollView } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "NAHBAL PHARMA";
+    width: 390px;
+    height: 820px;
+    background: #f5f8f7;
+
+    in-out property <string> section-title: "إدارة الصيدلية";
+    in-out property <string> status-text: "قاعدة البيانات جاهزة";
+    in-out property <string> supplier-list-text: "لا يوجد موردون بعد";
+    in-out property <string> product-list-text: "لا توجد أصناف بعد";
+
+    in-out property <string> supplier-id: "0";
+    in-out property <string> supplier-name: "";
+    in-out property <string> supplier-phone: "";
+    in-out property <string> manager-phone: "";
+    in-out property <string> sales-phone: "";
+    in-out property <string> warehouse-phone: "";
+
+    in-out property <string> product-id: "0";
+    in-out property <string> product-supplier-id: "";
+    in-out property <string> name-ar: "";
+    in-out property <string> name-en: "";
+    in-out property <string> scientific-ar: "";
+    in-out property <string> scientific-en: "";
+    in-out property <string> strength: "";
+    in-out property <string> dosage-form: "";
+    in-out property <string> quantity: "0";
+    in-out property <string> price: "0";
+    in-out property <string> currency: "YER";
+    in-out property <string> manufacturer: "";
+    in-out property <string> origin: "";
+    in-out property <string> expiry-date: "";
+    in-out property <string> quotation-date: "";
+
+    in-out property <string> search-query: "";
+    in-out property <string> filter-supplier-id: "";
+    in-out property <string> filter-origin: "";
+    in-out property <string> filter-dosage: "";
+    in-out property <string> tender-id: "0";
+    in-out property <string> tender-title: "";
+    in-out property <string> tender-organization: "";
+    in-out property <string> tender-due: "";
+    in-out property <string> feature-output: "اختر إجراءً لعرض بيانات القسم";
+
+    callback open-section(string);
+    callback save-supplier(string, string, string, string, string, string);
+    callback delete-supplier(string);
+    callback load-supplier(string);
+    callback clear-supplier-form();
+    callback save-product(string, string, string, string, string, string, string, string, string, string, string, string, string, string, string);
+    callback delete-product(string);
+    callback load-product(string);
+    callback clear-product-form();
+    callback search-products(string, string, string, string);
+    callback refresh-data();
+    callback save-tender(string, string, string, string);
+    callback export-report();
+    callback export-excel();
+    callback backup-data();
+    callback show-features(string);
+
+    VerticalBox {
+        padding: 12px;
+        spacing: 8px;
+
+        Text {
+            text: "NAHBAL PHARMA  |  نهبل فارما";
+            color: #087653;
+            font-size: 21px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.section-title;
+            color: #183b32;
+            font-size: 18px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.status-text;
+            color: #087653;
+            font-size: 12px;
+            horizontal-alignment: center;
+        }
+
+        HorizontalBox {
+            spacing: 4px;
+            Button { text: "الموردون"; clicked => { root.open-section("suppliers"); } }
+            Button { text: "الأصناف"; clicked => { root.open-section("inventory"); } }
+            Button { text: "الصلاحية"; clicked => { root.open-section("expiry"); } }
+            Button { text: "المناقصات"; clicked => { root.open-section("procurement"); } }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalBox {
+                spacing: 10px;
+
+                Rectangle {
+                    background: #ffffff;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px;
+                        spacing: 6px;
+                        Text { text: "إدارة الموردين"; color: #087653; font-size: 18px; }
+                        Text { text: "رقم المورد للتعديل أو الحذف (0 = مورد جديد)"; color: #667a72; font-size: 11px; }
+                        LineEdit { placeholder-text: "رقم المورد"; text <=> root.supplier-id; }
+                        LineEdit { placeholder-text: "اسم المورد"; text <=> root.supplier-name; }
+                        LineEdit { placeholder-text: "رقم الهاتف الرئيسي"; text <=> root.supplier-phone; }
+                        LineEdit { placeholder-text: "رقم المدير"; text <=> root.manager-phone; }
+                        LineEdit { placeholder-text: "رقم المبيعات"; text <=> root.sales-phone; }
+                        LineEdit { placeholder-text: "رقم أمين المخازن"; text <=> root.warehouse-phone; }
+                        HorizontalBox {
+                            Button { text: "حفظ المورد"; clicked => { root.save-supplier(root.supplier-id, root.supplier-name, root.supplier-phone, root.manager-phone, root.sales-phone, root.warehouse-phone); } }
+                            Button { text: "جديد"; clicked => { root.clear-supplier-form(); } }
+                            Button { text: "تحميل"; clicked => { root.load-supplier(root.supplier-id); } }
+                            Button { text: "حذف"; clicked => { root.delete-supplier(root.supplier-id); } }
+                        }
+                        Text { text: root.supplier-list-text; color: #344b43; font-size: 12px; }
+                    }
+                }
+
+                Rectangle {
+                    background: #ffffff;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px;
+                        spacing: 6px;
+                        Text { text: "إدارة الأصناف الدوائية"; color: #087653; font-size: 18px; }
+                        Text { text: "رقم الصنف للتعديل أو الحذف (0 = صنف جديد)"; color: #667a72; font-size: 11px; }
+                        LineEdit { placeholder-text: "رقم الصنف"; text <=> root.product-id; }
+                        LineEdit { placeholder-text: "رقم المورد المرتبط"; text <=> root.product-supplier-id; }
+                        LineEdit { placeholder-text: "اسم الصنف بالعربية"; text <=> root.name-ar; }
+                        LineEdit { placeholder-text: "اسم الصنف بالإنجليزية"; text <=> root.name-en; }
+                        LineEdit { placeholder-text: "الاسم العلمي بالعربية"; text <=> root.scientific-ar; }
+                        LineEdit { placeholder-text: "الاسم العلمي بالإنجليزية"; text <=> root.scientific-en; }
+                        LineEdit { placeholder-text: "التركيز والوحدة مثال 1 g"; text <=> root.strength; }
+                        LineEdit { placeholder-text: "الشكل الدوائي: حقن / شراب / أقراص"; text <=> root.dosage-form; }
+                        HorizontalBox {
+                            LineEdit { placeholder-text: "الكمية"; text <=> root.quantity; }
+                            LineEdit { placeholder-text: "السعر"; text <=> root.price; }
+                        }
+                        LineEdit { placeholder-text: "العملة YER / SAR / USD"; text <=> root.currency; }
+                        LineEdit { placeholder-text: "الشركة المصنعة"; text <=> root.manufacturer; }
+                        LineEdit { placeholder-text: "بلد المنشأ"; text <=> root.origin; }
+                        LineEdit { placeholder-text: "الصلاحية YYYY-MM-DD"; text <=> root.expiry-date; }
+                        LineEdit { placeholder-text: "تاريخ عرض السعر YYYY-MM-DD"; text <=> root.quotation-date; }
+                        HorizontalBox {
+                            Button { text: "حفظ الصنف"; clicked => { root.save-product(root.product-id, root.product-supplier-id, root.name-ar, root.name-en, root.scientific-ar, root.scientific-en, root.strength, root.dosage-form, root.quantity, root.price, root.currency, root.manufacturer, root.origin, root.expiry-date, root.quotation-date); } }
+                            Button { text: "جديد"; clicked => { root.clear-product-form(); } }
+                            Button { text: "تحميل"; clicked => { root.load-product(root.product-id); } }
+                            Button { text: "حذف"; clicked => { root.delete-product(root.product-id); } }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #ffffff;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px;
+                        spacing: 6px;
+                        Text { text: "البحث والفلاتر"; color: #087653; font-size: 18px; }
+                        LineEdit { placeholder-text: "اسم عربي / إنجليزي / علمي / مورد"; text <=> root.search-query; }
+                        LineEdit { placeholder-text: "تصفية برقم المورد (اختياري)"; text <=> root.filter-supplier-id; }
+                        LineEdit { placeholder-text: "بلد المنشأ (اختياري)"; text <=> root.filter-origin; }
+                        LineEdit { placeholder-text: "الشكل الدوائي (اختياري)"; text <=> root.filter-dosage; }
+                        HorizontalBox {
+                            Button { text: "بحث"; clicked => { root.search-products(root.search-query, root.filter-supplier-id, root.filter-origin, root.filter-dosage); } }
+                            Button { text: "تحديث الكل"; clicked => { root.refresh-data(); } }
+                        }
+                        Text { text: root.product-list-text; color: #344b43; font-size: 12px; }
+                    }
+                }
+
+                Rectangle {
+                    background: #ffffff; border-radius: 12px; border-width: 1px; border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px; spacing: 7px;
+                        Text { text: "المناقصات وطلبات التوريد"; color: #087653; font-size: 18px; }
+                        LineEdit { placeholder-text: "رقم المناقصة للتعديل (0 = جديدة)"; text <=> root.tender-id; }
+                        LineEdit { placeholder-text: "عنوان المناقصة"; text <=> root.tender-title; }
+                        LineEdit { placeholder-text: "الجهة الطالبة / المستشفى"; text <=> root.tender-organization; }
+                        LineEdit { placeholder-text: "آخر موعد YYYY-MM-DD (اختياري)"; text <=> root.tender-due; }
+                        Button { text: "حفظ المناقصة"; clicked => { root.save-tender(root.tender-id, root.tender-title, root.tender-organization, root.tender-due); } }
+                        Text { text: "تُحفظ بيانات المناقصة محلياً في SQLite؛ ربط الأصناف والكميات بالمناقصة يحتاج واجهة تفاصيل إضافية."; color: #667a72; font-size: 11px; }
+                    }
+                }
+                Rectangle {
+                    background: #ffffff; border-radius: 12px; border-width: 1px; border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px; spacing: 7px;
+                        Text { text: "التقارير والمشاركة والنسخ الاحتياطي"; color: #087653; font-size: 18px; }
+                        HorizontalBox {
+                            Button { text: "تصدير تقرير CSV"; clicked => { root.export-report(); } }
+                            Button { text: "تصدير Excel"; clicked => { root.export-excel(); } }
+                            Button { text: "نسخ احتياطي JSON"; clicked => { root.backup-data(); } }
+                        }
+                        Button { text: "عرض حالة التنبيهات والقوائم"; clicked => { root.show-features("alerts"); } }
+                        Text { text: root.feature-output; color: #344b43; font-size: 12px; }
+                    }
+                }
+            }
+        }
+    }
+}

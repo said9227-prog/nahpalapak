@@ -1,0 +1,129 @@
+name: Rust Android APK
+# Rust-only build: legacy Kotlin/Gradle application sources are intentionally removed.
+
+on:
+  push:
+    branches: [rust-native-rebuild]
+    paths: ["rust-app/**", ".github/workflows/rust-android.yml"]
+  pull_request:
+    branches: [rust-native-rebuild]
+    paths: ["rust-app/**", ".github/workflows/rust-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: aarch64-linux-android
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-app
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Locate Android SDK manager
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER=""
+          for candidate in "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "$ANDROID_HOME/cmdline-tools/15.0/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+          done
+          test -n "$SDKMANAGER"
+          echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: Install Android SDK packages
+        env:
+          SDKMANAGER: ${{ steps.sdk.outputs.sdkmanager }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          if [ -d "$ANDROID_HOME/ndk" ]; then
+            NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          else
+            "$SDKMANAGER" "ndk;27.2.12479018"
+            NDK_DIR="$ANDROID_HOME/ndk/27.2.12479018"
+          fi
+          test -n "$NDK_DIR" && test -x "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+      - name: Configure Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_NDK_ROOT:-}"
+          test -x "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+      - name: Install Slint host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev
+      - name: Install cargo-apk2
+        run: cargo install cargo-apk2 --locked
+      - name: Run Rust tests
+        working-directory: rust-app
+        run: cargo test --all-targets
+      - name: Format and check Rust sources
+        working-directory: rust-app
+        run: |
+          cargo fmt --all
+          cargo fmt --all -- --check
+      - name: Configure existing Android signing key
+        shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$DEBUG_KEYSTORE_BASE64" || { echo "::error::DEBUG_KEYSTORE_BASE64 secret is required"; exit 1; }
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/nahbal-debug.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/nahbal-debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "CARGO_APK_RELEASE_KEYSTORE=$RUNNER_TEMP/nahbal-debug.keystore" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Build optimized signed Android APK
+        working-directory: rust-app
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_ROOT }}
+        run: cargo apk2 build --target aarch64-linux-android --lib --release
+      - name: Verify and report APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="rust-app/target/release/apk/nahbal-pharma-rust.apk"
+          test -s "$APK" || { echo "::error::Aligned signed APK was not produced"; find rust-app/target -type f -name '*.apk' -print; exit 1; }
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          "$ZIPALIGN" -c -v 4 "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          echo "APK: $APK"
+          sha256sum "$APK"
+          du -h "$APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - name: Clean up signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nahbal-debug.keystore"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: nahbal-pharma-rust-arm64-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 30
