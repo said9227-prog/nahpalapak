@@ -6,7 +6,7 @@ slint::include_modules!();
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use crate::domain::{Product, Supplier, matches_product, normalize_search};
+use crate::domain::{Product, Supplier, Tender, matches_product, normalize_search};
 use crate::storage::PharmacyStore;
 
 fn section_content(section: &str) -> (&'static str, &'static str) {
@@ -271,7 +271,76 @@ fn create_window(store: Arc<Mutex<PharmacyStore>>) -> MainWindow {
     ui.on_refresh_data(move || {
         if let Some(ui) = weak.upgrade() { refresh_lists(&ui, &store, "", "", "", ""); }
     });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
+    ui.on_save_tender(move |id, title, organization, due| {
+        let Some(ui) = weak.upgrade() else { return; };
+        let id = id.to_string().trim().parse::<i64>().unwrap_or(0);
+        let title = title.to_string().trim().to_string();
+        let organization = organization.to_string().trim().to_string();
+        if title.is_empty() || organization.is_empty() {
+            ui.set_status_text("أدخل عنوان المناقصة والجهة الطالبة".into()); return;
+        }
+        let tender = Tender { id, title, organization, due_epoch_day: parse_day(due.as_str()), lines: Vec::new() };
+        match db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|db| db.save_tender(&tender).map_err(|e| format!("{e:?}"))) {
+            Ok(saved) => { ui.set_tender_id(saved.to_string().into()); ui.set_status_text(format!("تم حفظ المناقصة رقم {saved}").into()); }
+            Err(e) => ui.set_status_text(format!("فشل حفظ المناقصة: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
+    ui.on_export_report(move || {
+        let Some(ui) = weak.upgrade() else { return; };
+        let result = db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|db| db.report_csv().map_err(|e| format!("{e:?}")));
+        match result {
+            Ok(csv) => match export_file("nahbal-inventory-report.csv", csv.as_bytes()) {
+                Ok(path) => ui.set_feature_output(format!("تم إنشاء التقرير: {}", path.display()).into()),
+                Err(e) => ui.set_status_text(format!("تعذر تصدير التقرير: {e}").into()),
+            },
+            Err(e) => ui.set_status_text(format!("تعذر إعداد التقرير: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
+    ui.on_backup_data(move || {
+        let Some(ui) = weak.upgrade() else { return; };
+        let result = db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|db| db.backup_json().map_err(|e| format!("{e:?}")));
+        match result {
+            Ok(json) => match export_file("nahbal-pharma-backup.json", json.as_bytes()) {
+                Ok(path) => ui.set_feature_output(format!("تم إنشاء النسخة الاحتياطية: {}", path.display()).into()),
+                Err(e) => ui.set_status_text(format!("فشل حفظ النسخة الاحتياطية: {e}").into()),
+            },
+            Err(e) => ui.set_status_text(format!("فشل تجهيز النسخة الاحتياطية: {e}").into()),
+        }
+    });
+
+    let weak = ui.as_weak();
+    let db = store.clone();
+    ui.on_show_features(move |_| {
+        let Some(ui) = weak.upgrade() else { return; };
+        let result = db.lock().map_err(|_| "database lock poisoned".to_string()).and_then(|db| {
+            let settings = db.expiry_settings().map_err(|e| format!("{e:?}"))?;
+            let products = db.products().map_err(|e| format!("{e:?}"))?;
+            let suppliers = db.suppliers().map_err(|e| format!("{e:?}"))?;
+            let tenders = db.tenders().map_err(|e| format!("{e:?}"))?;
+            let lists = db.share_lists().map_err(|e| format!("{e:?}"))?;
+            Ok(format!("الأصناف: {} | الموردون: {} | المناقصات: {} | قوائم المشاركة: {}\\nالتنبيهات: {} | إشعار دائم: {} | مبكر: {} يوم | مهم: {} | عاجل: {} | حرج: {}\\nتنبيه: يلزم ربط جدولة إشعارات Android الفعلية قبل اعتماد التنبيهات الخلفية.", products.len(), suppliers.len(), tenders.len(), lists.len(), if settings.alerts_enabled {"مفعلة"} else {"متوقفة"}, settings.persistent_status_notification, settings.early_alert_days, settings.important_days, settings.urgent_days, settings.critical_days))
+        });
+        match result { Ok(text) => ui.set_feature_output(text.into()), Err(e) => ui.set_status_text(e.into()) }
+    });
     ui
+}
+
+fn export_file(name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let root = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let directory = root.join("Download").join("NAHBAL PHARMA");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let path = directory.join(name);
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path)
 }
 
 trait EmptyFallback { fn if_empty(self, fallback: &str) -> String; }
