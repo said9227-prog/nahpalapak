@@ -15,7 +15,7 @@ meval = "0.2"
 slint-build = "1.19.0"
 
 [package.metadata.android]
-package = "com.aistudio.nahbalpharma.kqzxvm"
+package = "com.aistudio.nahbalpharma.rustpreview"
 apk_name = "nahbal-pharma-rust"
 strip = "strip"
 
