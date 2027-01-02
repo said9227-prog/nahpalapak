@@ -38,6 +38,11 @@ export component MainWindow inherits Window {
     in-out property <string> filter-supplier-id: "";
     in-out property <string> filter-origin: "";
     in-out property <string> filter-dosage: "";
+    in-out property <string> tender-id: "0";
+    in-out property <string> tender-title: "";
+    in-out property <string> tender-organization: "";
+    in-out property <string> tender-due: "";
+    in-out property <string> feature-output: "اختر إجراءً لعرض بيانات القسم";
 
     callback open-section(string);
     callback save-supplier(string, string, string, string, string, string);
@@ -50,6 +55,10 @@ export component MainWindow inherits Window {
     callback clear-product-form();
     callback search-products(string, string, string, string);
     callback refresh-data();
+    callback save-tender(string, string, string, string);
+    callback export-report();
+    callback backup-data();
+    callback show-features(string);
 
     VerticalBox {
         padding: 12px;
@@ -167,6 +176,33 @@ export component MainWindow inherits Window {
                             Button { text: "تحديث الكل"; clicked => { root.refresh-data(); } }
                         }
                         Text { text: root.product-list-text; color: #344b43; font-size: 12px; }
+                    }
+                }
+
+                Rectangle {
+                    background: #ffffff; border-radius: 12px; border-width: 1px; border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px; spacing: 7px;
+                        Text { text: "المناقصات وطلبات التوريد"; color: #087653; font-size: 18px; }
+                        LineEdit { placeholder-text: "رقم المناقصة للتعديل (0 = جديدة)"; text <=> root.tender-id; }
+                        LineEdit { placeholder-text: "عنوان المناقصة"; text <=> root.tender-title; }
+                        LineEdit { placeholder-text: "الجهة الطالبة / المستشفى"; text <=> root.tender-organization; }
+                        LineEdit { placeholder-text: "آخر موعد YYYY-MM-DD (اختياري)"; text <=> root.tender-due; }
+                        Button { text: "حفظ المناقصة"; clicked => { root.save-tender(root.tender-id, root.tender-title, root.tender-organization, root.tender-due); } }
+                        Text { text: "تُحفظ بيانات المناقصة محلياً في SQLite؛ ربط الأصناف والكميات بالمناقصة يحتاج واجهة تفاصيل إضافية."; color: #667a72; font-size: 11px; }
+                    }
+                }
+                Rectangle {
+                    background: #ffffff; border-radius: 12px; border-width: 1px; border-color: #d8e6df;
+                    VerticalBox {
+                        padding: 10px; spacing: 7px;
+                        Text { text: "التقارير والمشاركة والنسخ الاحتياطي"; color: #087653; font-size: 18px; }
+                        HorizontalBox {
+                            Button { text: "تصدير تقرير CSV"; clicked => { root.export-report(); } }
+                            Button { text: "نسخ احتياطي JSON"; clicked => { root.backup-data(); } }
+                        }
+                        Button { text: "عرض حالة التنبيهات والقوائم"; clicked => { root.show-features("alerts"); } }
+                        Text { text: root.feature-output; color: #344b43; font-size: 12px; }
                     }
                 }
             }
