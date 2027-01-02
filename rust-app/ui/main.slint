@@ -42,9 +42,11 @@ export component MainWindow inherits Window {
     callback open-section(string);
     callback save-supplier(string, string, string, string, string, string);
     callback delete-supplier(string);
+    callback load-supplier(string);
     callback clear-supplier-form();
     callback save-product(string, string, string, string, string, string, string, string, string, string, string, string, string, string, string);
     callback delete-product(string);
+    callback load-product(string);
     callback clear-product-form();
     callback search-products(string, string, string, string);
     callback refresh-data();
@@ -104,6 +106,7 @@ export component MainWindow inherits Window {
                         HorizontalBox {
                             Button { text: "حفظ المورد"; clicked => { root.save-supplier(root.supplier-id, root.supplier-name, root.supplier-phone, root.manager-phone, root.sales-phone, root.warehouse-phone); } }
                             Button { text: "جديد"; clicked => { root.clear-supplier-form(); } }
+                            Button { text: "تحميل"; clicked => { root.load-supplier(root.supplier-id); } }
                             Button { text: "حذف"; clicked => { root.delete-supplier(root.supplier-id); } }
                         }
                         Text { text: root.supplier-list-text; color: #344b43; font-size: 12px; }
@@ -140,6 +143,7 @@ export component MainWindow inherits Window {
                         HorizontalBox {
                             Button { text: "حفظ الصنف"; clicked => { root.save-product(root.product-id, root.product-supplier-id, root.name-ar, root.name-en, root.scientific-ar, root.scientific-en, root.strength, root.dosage-form, root.quantity, root.price, root.currency, root.manufacturer, root.origin, root.expiry-date, root.quotation-date); } }
                             Button { text: "جديد"; clicked => { root.clear-product-form(); } }
+                            Button { text: "تحميل"; clicked => { root.load-product(root.product-id); } }
                             Button { text: "حذف"; clicked => { root.delete-product(root.product-id); } }
                         }
                     }
