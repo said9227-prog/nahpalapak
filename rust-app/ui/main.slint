@@ -2,33 +2,28 @@ import { Button, VerticalBox, HorizontalBox } from "std-widgets.slint";
 
 export component MainWindow inherits Window {
     title: "NAHBAL PHARMA";
-    width: 380px;
-    height: 720px;
+    width: 390px;
+    height: 760px;
     background: #f3f6fa;
 
-    in-out property <string> display: "0";
-    in-out property <string> expression: "";
-
-    callback append(string);
-    callback clear();
-    callback backspace();
-    callback calculate();
+    in-out property <string> section-title: "لوحة التحكم";
+    in-out property <string> section-message: "اختر أحد أقسام النظام للبدء";
+    callback open-section(string);
 
     VerticalBox {
-        padding: 18px;
+        padding: 16px;
         spacing: 12px;
 
         Text {
-            text: "نهبل فارما";
+            text: "NAHBAL PHARMA";
             color: #123b5d;
-            font-size: 28px;
+            font-size: 25px;
             horizontal-alignment: center;
         }
-
         Text {
-            text: "إدارة الصيدلية والمشتريات";
+            text: "نهبل فارما";
             color: #60758a;
-            font-size: 14px;
+            font-size: 18px;
             horizontal-alignment: center;
         }
 
@@ -37,70 +32,43 @@ export component MainWindow inherits Window {
             border-radius: 18px;
             border-width: 1px;
             border-color: #dce5ed;
-            min-height: 125px;
-
+            min-height: 100px;
             VerticalBox {
                 padding: 14px;
-                alignment: end;
-
+                alignment: center;
                 Text {
-                    text: root.expression;
-                    color: #718096;
-                    font-size: 18px;
-                    horizontal-alignment: right;
-                }
-
-                Text {
-                    text: root.display;
+                    text: root.section-title;
                     color: #123b5d;
-                    font-size: 34px;
-                    horizontal-alignment: right;
+                    font-size: 22px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: root.section-message;
+                    color: #60758a;
+                    font-size: 14px;
+                    horizontal-alignment: center;
                 }
             }
         }
 
-        HorizontalBox {
-            spacing: 8px;
-            Button { text: "AC"; clicked => { root.clear(); } }
-            Button { text: "⌫"; clicked => { root.backspace(); } }
-            Button { text: "("; clicked => { root.append("("); } }
-            Button { text: ")"; clicked => { root.append(")"); } }
-        }
-        HorizontalBox {
-            spacing: 8px;
-            Button { text: "7"; clicked => { root.append("7"); } }
-            Button { text: "8"; clicked => { root.append("8"); } }
-            Button { text: "9"; clicked => { root.append("9"); } }
-            Button { text: "÷"; clicked => { root.append("÷"); } }
-        }
-        HorizontalBox {
-            spacing: 8px;
-            Button { text: "4"; clicked => { root.append("4"); } }
-            Button { text: "5"; clicked => { root.append("5"); } }
-            Button { text: "6"; clicked => { root.append("6"); } }
-            Button { text: "×"; clicked => { root.append("×"); } }
-        }
-        HorizontalBox {
-            spacing: 8px;
-            Button { text: "1"; clicked => { root.append("1"); } }
-            Button { text: "2"; clicked => { root.append("2"); } }
-            Button { text: "3"; clicked => { root.append("3"); } }
-            Button { text: "−"; clicked => { root.append("−"); } }
-        }
-        HorizontalBox {
-            spacing: 8px;
-            Button { text: "0"; clicked => { root.append("0"); } }
-            Button { text: "."; clicked => { root.append("."); } }
-            Button { text: "+"; clicked => { root.append("+"); } }
-            Button { text: "="; clicked => { root.calculate(); } }
+        Text {
+            text: "الأقسام الرئيسية";
+            color: #123b5d;
+            font-size: 18px;
         }
 
+        Button { text: "📦  الأصناف والمخزون"; clicked => { root.open-section("inventory"); } }
+        Button { text: "🏢  الموردون وأرقام التواصل"; clicked => { root.open-section("suppliers"); } }
+        Button { text: "🔔  تنبيهات الصلاحية"; clicked => { root.open-section("expiry"); } }
+        Button { text: "📋  المشتريات والمناقصات"; clicked => { root.open-section("procurement"); } }
+        Button { text: "📤  مشاركة وتقارير PDF / Excel"; clicked => { root.open-section("reports"); } }
+        Button { text: "⚙  الإعدادات والنسخ الاحتياطي"; clicked => { root.open-section("settings"); } }
+
         Text {
-            text: "نسخة Rust التجريبية — ستضاف وحدات المخزون والموردين تباعاً";
+            text: "مسار إعادة البناء الأصلي باستخدام Rust وSlint";
             color: #718096;
             font-size: 11px;
             horizontal-alignment: center;
-            vertical-alignment: center;
         }
     }
 }
