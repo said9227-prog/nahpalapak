@@ -1,6 +1,7 @@
 pub mod domain;
 pub mod storage;
 pub mod features;
+pub mod restore;
 
 slint::include_modules!();
 
