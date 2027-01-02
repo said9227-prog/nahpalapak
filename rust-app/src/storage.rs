@@ -14,7 +14,7 @@ impl From<serde_json::Error> for StoreError {
 }
 
 pub struct PharmacyStore {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl PharmacyStore {
@@ -118,6 +118,7 @@ impl PharmacyStore {
                 VALUES('USD','دولار أمريكي','US Dollar','🇺🇸','$',3,0);
             COMMIT;"
         )?;
+        crate::features::initialize(&conn)?;
         Ok(Self { conn })
     }
 
