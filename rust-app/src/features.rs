@@ -60,6 +60,38 @@ impl PharmacyStore {
         let mut out=String::from("id,name_ar,name_en,supplier_id,strength,dosage_form,quantity,price,currency,manufacturer,origin,expiry_epoch_day\n");
         for p in self.products()?{let fields=[p.id.to_string(),p.name_ar,p.name_en,p.supplier_id.to_string(),p.strength,p.dosage_form_ar,p.quantity.to_string(),p.price.to_string(),p.currency,p.manufacturer,p.country_of_origin,p.expiry_epoch_day.map(|v|v.to_string()).unwrap_or_default()];out.push_str(&fields.iter().map(|v|crate::domain::csv_escape(v)).collect::<Vec<_>>().join(","));out.push('\n');}Ok(out)
     }
+    /// Builds a genuine Office Open XML workbook in memory.
+    pub fn report_xlsx(&self) -> Result<Vec<u8>, StoreError> {
+        use rust_xlsxwriter::{Format, Workbook};
+        let products = self.products()?;
+        let suppliers = self.suppliers()?;
+        let mut workbook = Workbook::new();
+        let sheet = workbook.add_worksheet();
+        sheet.set_name("المخزون").map_err(|e| StoreError::Sql(rusqlite::Error::InvalidParameterName(e.to_string())))?;
+        let header = Format::new().set_bold();
+        let headers = ["رقم الصنف","الاسم العربي","الاسم الإنجليزي","المورد","التركيز","الشكل الدوائي","الكمية","السعر","العملة","الشركة المصنعة","بلد المنشأ","تاريخ الصلاحية"];
+        for (col, value) in headers.iter().enumerate() {
+            sheet.write_string_with_format(0, col as u16, *value, &header)
+                .map_err(|e| StoreError::Sql(rusqlite::Error::InvalidParameterName(e.to_string())))?;
+        }
+        for (index, p) in products.iter().enumerate() {
+            let row = index as u32 + 1;
+            let supplier = suppliers.iter().find(|s| s.id == p.supplier_id).map(|s| s.name.as_str()).unwrap_or("");
+            let values = [p.name_ar.as_str(), p.name_en.as_str(), supplier, p.strength.as_str(),
+                p.dosage_form_ar.as_str(), p.currency.as_str(), p.manufacturer.as_str(), p.country_of_origin.as_str()];
+            sheet.write_number(row, 0, p.id as f64).map_err(xlsx_error)?;
+            for (col, value) in values.iter().enumerate() {
+                let target = match col { 0=>1,1=>2,2=>3,3=>4,4=>5,5=>8,6=>9,_=>10 };
+                sheet.write_string(row, target, *value).map_err(xlsx_error)?;
+            }
+            sheet.write_number(row, 6, p.quantity).map_err(xlsx_error)?;
+            sheet.write_number(row, 7, p.price).map_err(xlsx_error)?;
+            if let Some(day) = p.expiry_epoch_day {
+                sheet.write_number(row, 11, day as f64).map_err(xlsx_error)?;
+            }
+        }
+        workbook.save_to_buffer().map_err(xlsx_error)
+    }
     pub fn backup_json(&self)->Result<String,StoreError>{
         let value=serde_json::json!({"format":"nahbal-pharma-rust-backup","schema_version":6,"created_at":now(),"suppliers":self.suppliers()?,"products":self.products()?,"tenders":self.tenders()?,"expiry_settings":self.expiry_settings()?,"share_lists":self.share_lists()?});
         serde_json::to_string_pretty(&value).map_err(StoreError::from)
@@ -71,4 +103,8 @@ mod tests{
  use super::*;
  #[test]fn extended_tables_and_alert_settings_round_trip(){let db=PharmacyStore::in_memory().unwrap();let s=ExpiryAlertSettings::default();db.save_expiry_settings(&s).unwrap();assert_eq!(db.expiry_settings().unwrap(),s);let count:i64=db.conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('active_ingredients','ingredient_aliases','dosage_forms','measurement_units','currencies','products','product_ingredients','product_media','expiry_alert_settings','scheduled_expiry_alerts','notification_history','share_lists','share_list_items','share_templates','suppliers')",[],|r|r.get(0)).unwrap();assert_eq!(count,15);}
  #[test]fn share_list_and_report_work(){let db=PharmacyStore::in_memory().unwrap();let id=db.create_share_list("قائمة اختبار",&[]).unwrap();assert_eq!(db.share_lists().unwrap()[0].id,id);assert!(db.report_csv().unwrap().starts_with("id,name_ar"));}
+}
+
+fn xlsx_error(error: rust_xlsxwriter::XlsxError) -> StoreError {
+    StoreError::Sql(rusqlite::Error::InvalidParameterName(error.to_string()))
 }
